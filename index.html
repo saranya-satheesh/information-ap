@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AP Game</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #eef0f7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    /* ────────────────────────────────────────────────
+       INTRO OVERLAY
+    ──────────────────────────────────────────────── */
+
+    #intro {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(145deg, #1a1f3c 0%, #2e3572 60%, #4a5299 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    #intro.hiding {
+      opacity: 0;
+      transform: translateY(-20px);
+      pointer-events: none;
+    }
+
+    .intro-card {
+      text-align: center;
+      color: #fff;
+      max-width: 500px;
+      padding: 0 24px;
+    }
+
+    .intro-logo {
+      font-size: 3rem;
+      display: block;
+      margin-bottom: 18px;
+    }
+
+    .intro-card h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+      text-transform: none;
+      margin-bottom: 10px;
+    }
+
+    .intro-card .intro-sub {
+      font-size: 0.92rem;
+      color: rgba(255,255,255,0.6);
+      line-height: 1.65;
+      margin-bottom: 32px;
+    }
+
+    /* Role chain preview in intro */
+    .intro-chain {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 40px;
+    }
+
+    .intro-role {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 72px;
+    }
+
+    .intro-role .ir-avatar { font-size: 1.4rem; }
+    .intro-role .ir-name   { font-size: 0.65rem; color: rgba(255,255,255,0.7); white-space: nowrap; }
+
+    .intro-arrow { font-size: 0.95rem; color: rgba(255,255,255,0.3); }
+
+    .intro-scenario {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      padding: 16px 20px;
+      text-align: left;
+      margin-bottom: 28px;
+    }
+    .intro-scenario p {
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.78);
+      line-height: 1.65;
+      margin: 0 0 10px;
+    }
+    .intro-scenario p:last-child { margin-bottom: 0; }
+    .intro-scenario .intro-goal-label {
+      font-size: 0.63rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: rgba(255,255,255,0.38);
+      margin-bottom: 5px;
+    }
+
+    .start-btn {
+      background: #5b6af0;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 38px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+      box-shadow: 0 4px 16px rgba(91,106,240,0.45);
+      transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+    }
+
+    .start-btn:hover  { background: #4a59e8; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(91,106,240,0.5); }
+    .start-btn:active { transform: translateY(0); box-shadow: none; }
+
+    /* ────────────────────────────────────────────────
+       PAGE HEADER (title + progress + label)
+    ──────────────────────────────────────────────── */
+
+    .page-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .game-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #9ca3af;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* Progress dots */
+    .progress-track {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .p-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #d1d5db;
+      transition: background 0.35s ease, transform 0.35s ease;
+    }
+
+    .p-dot.active { background: #5b6af0; transform: scale(1.45); }
+    .p-dot.done   { background: #22c55e; transform: scale(1); }
+
+    .p-sep {
+      width: 18px;
+      height: 1px;
+      background: #e5e7eb;
+    }
+
+    .stage-label {
+      font-size: 0.68rem;
+      color: #b0b8c8;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    /* ────────────────────────────────────────────────
+       SLIDE VIEWPORT & TRACK
+    ──────────────────────────────────────────────── */
+
+    .stage-viewport {
+      width: 880px;
+      overflow-x: hidden; /* hides sliding stages; y must stay visible for tooltips */
+    }
+
+    .stage-track {
+      display: flex;
+      /* Slightly slower, smooth deceleration */
+      transition: transform 0.6s cubic-bezier(0.35, 0, 0.15, 1);
+    }
+
+    /* ────────────────────────────────────────────────
+       ARENA (one per stage + summary)
+    ──────────────────────────────────────────────── */
+
+    .arena {
+      width: 880px;
+      flex-shrink: 0;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    /* ────────────────────────────────────────────────
+       PANELS
+    ──────────────────────────────────────────────── */
+
+    .panel {
+      background: #fff;
+      border: 1px solid rgba(0,0,0,0.07);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.035);
+    }
+
+    .panel-heading {
+      font-size: 0.67rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #9ca3af;
+    }
+
+    .panel-rule {
+      height: 1px;
+      background: #f3f4f6;
+      margin: 0 -18px;
+    }
+
+    .sender-panel   { width: 228px; background: #f9faff; }
+    .handoff-panel  { flex: 1; }
+    .receiver-panel { width: 228px; background: #f9faff; }
+
+    /* ────────────────────────────────────────────────
+       CHARACTER BLOCK
+    ──────────────────────────────────────────────── */
+
+    .character {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar {
+      width: 42px;
+      height: 42px;
+      font-size: 1.6rem;
+      background: #eff0ff;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .char-name {
+      font-size: 0.87rem;
+      font-weight: 600;
+      color: #111827;
+      line-height: 1.2;
+    }
+
+    .char-title {
+      font-size: 0.67rem;
+      color: #9ca3af;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 2px;
+    }
+
+    /* Badge shown on roles that previously received and now send */
+    .now-sending {
+      display: inline-block;
+      background: #fefce8;
+      border: 1px solid #fde047;
+      color: #854d0e;
+      font-size: 0.57rem;
+      border-radius: 4px;
+      padding: 1px 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    .sender-note {
+      font-size: 0.75rem;
+      color: #9ca3af;
+      line-height: 1.55;
+    }
+
+    /* ────────────────────────────────────────────────
+       DOCUMENT CARDS
+    ──────────────────────────────────────────────── */
+
+    .doc-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .doc-card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.8rem;
+      color: #374151;
+      cursor: grab;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      position: relative;
+      /* Smooth hover + drag feedback */
+      transition: transform 0.15s ease, box-shadow 0.15s ease,
+                  opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .doc-tooltip {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f2937;
+      color: #f3f4f6;
+      font-size: 0.72rem;
+      line-height: 1.5;
+      padding: 7px 10px;
+      border-radius: 7px;
+      width: 180px;
+      text-align: center;
+      pointer-events: none;
+      white-space: normal;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      z-index: 20;
+    }
+
+    .doc-tooltip::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: #1f2937;
+    }
+
+    .doc-card:hover .doc-tooltip      { opacity: 1; }
+    .doc-card.dragging .doc-tooltip   { opacity: 0; }
+
+    .doc-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      border-color: #c7d2fe;
+    }
+
+    .doc-card:active { cursor: grabbing; }
+
+    .doc-card .icon { font-size: 1rem; flex-shrink: 0; }
+
+    .doc-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.96);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+    }
+
+    /* Cards sitting in the handoff zone — removable on click */
+    .drop-zone .doc-card {
+      width: auto;
+      cursor: pointer;
+      padding-right: 26px; /* room for × */
+      position: relative;
+    }
+    .drop-zone .doc-card:active { cursor: pointer; }
+    .drop-zone .doc-card::after {
+      content: "×";
+      position: absolute;
+      top: 50%;
+      right: 9px;
+      transform: translateY(-50%);
+      font-size: 0.85rem;
+      color: #d1d5db;
+      line-height: 1;
+      transition: color 0.15s ease;
+    }
+    .drop-zone .doc-card:hover::after { color: #ef4444; }
+
+    /* ────────────────────────────────────────────────
+       DROP ZONE
+    ──────────────────────────────────────────────── */
+
+    .drop-zone {
+      flex: 1;
+      min-height: 165px;
+      border: 2px dashed #d1d5db;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-content: flex-start;
+      background: #f9fafb;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .drop-zone.over {
+      border-color: #818cf8;
+      background: #f0f2ff;
+    }
+
+    .drop-hint {
+      color: #d1d5db;
+      font-size: 0.77rem;
+      width: 100%;
+      text-align: center;
+      margin-top: 28px;
+    }
+
+    /* ────────────────────────────────────────────────
+       SEND BUTTON
+    ──────────────────────────────────────────────── */
+
+    .send-btn {
+      background: #5b6af0;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 0;
+      width: 100%;
+      font-size: 0.87rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+      box-shadow: 0 2px 6px rgba(91,106,240,0.3);
+      transition: background 0.15s, transform 0.12s, box-shadow 0.15s;
+    }
+
+    .send-btn:hover  { background: #4a59e8; transform: translateY(-1px); box-shadow: 0 4px 10px rgba(91,106,240,0.38); }
+    .send-btn:active { transform: translateY(0); box-shadow: none; }
+
+    /* ────────────────────────────────────────────────
+       SPEECH BUBBLE
+    ──────────────────────────────────────────────── */
+
+    .speech-bubble {
+      position: relative;
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 0.8rem;
+      line-height: 1.62;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      color: #4b5563;
+      /* Fade + shift when content updates */
+      transition: opacity 0.2s ease, transform 0.2s ease,
+                  background 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+    }
+
+    .speech-bubble::before {
+      content: "";
+      position: absolute;
+      top: -8px; left: 17px;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-bottom: 8px solid #e5e7eb;
+      transition: border-bottom-color 0.3s ease;
+    }
+
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      top: -6px; left: 18px;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-bottom: 7px solid #f9fafb;
+      transition: border-bottom-color 0.3s ease;
+    }
+
+    .speech-bubble.ok { background: #f0fdf4; border-color: #86efac; color: #166534; }
+    .speech-bubble.ok::after  { border-bottom-color: #f0fdf4; }
+    .speech-bubble.ok::before { border-bottom-color: #86efac; }
+
+    .speech-bubble.error { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .speech-bubble.error::after  { border-bottom-color: #fef2f2; }
+    .speech-bubble.error::before { border-bottom-color: #fca5a5; }
+
+    .speech-bubble.warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .speech-bubble.warn::after  { border-bottom-color: #fffbeb; }
+    .speech-bubble.warn::before { border-bottom-color: #fcd34d; }
+
+    /* Intermediate class used when swapping text */
+    .speech-bubble.fading {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+
+    /* ────────────────────────────────────────────────
+       RECEIVER RESPONSIBILITY NOTE
+    ──────────────────────────────────────────────── */
+
+    .responsibility-label {
+      font-size: 0.63rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #c4c9d4;
+      margin-bottom: 5px;
+    }
+
+    .responsibility-text {
+      font-size: 0.79rem;
+      color: #9ca3af;
+      line-height: 1.62;
+      font-style: italic;
+    }
+
+    /* ────────────────────────────────────────────────
+       RESET LINK
+    ──────────────────────────────────────────────── */
+
+    .reset-link {
+      font-size: 0.73rem;
+      color: #c4c9d4;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      letter-spacing: 0.02em;
+      transition: color 0.15s ease;
+    }
+
+    .reset-link:hover { color: #9ca3af; }
+
+    /* ────────────────────────────────────────────────
+       SUMMARY ARENA
+    ──────────────────────────────────────────────── */
+
+    .arena.summary-arena {
+      align-items: center;
+      justify-content: center;
+    }
+
+    .summary-box {
+      background: #fff;
+      border: 1px solid rgba(0,0,0,0.07);
+      border-radius: 20px;
+      padding: 52px 44px;
+      text-align: center;
+      width: 520px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    @keyframes checkBounce {
+      0%   { transform: scale(0) rotate(-12deg); opacity: 0; }
+      65%  { transform: scale(1.2) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .summary-icon {
+      font-size: 3.4rem;
+      display: block;
+      margin-bottom: 20px;
+      /* Animation fires when element becomes visible in the viewport via the slide */
+      animation: checkBounce 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s both;
+    }
+
+    .summary-box h2 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #111827;
+      letter-spacing: -0.01em;
+      margin-bottom: 8px;
+    }
+
+    .summary-box .summary-desc {
+      font-size: 0.86rem;
+      color: #6b7280;
+      line-height: 1.65;
+      margin-bottom: 30px;
+    }
+
+    /* Per-role summaries in summary screen */
+    .summary-roles {
+      text-align: left;
+      margin: 0 0 32px;
+      width: 100%;
+    }
+    .summary-role-item {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 14px 0;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .summary-role-item:last-child { border-bottom: none; }
+    .sri-avatar { font-size: 1.5rem; flex-shrink: 0; line-height: 1; padding-top: 2px; }
+    .sri-body { }
+    .sri-name  { font-size: 0.8rem; font-weight: 600; color: #374151; }
+    .sri-title { font-size: 0.72rem; color: #9ca3af; margin-bottom: 5px; }
+    .sri-summary { font-size: 0.81rem; color: #6b7280; line-height: 1.58; }
+
+    /* Handoff chain in summary */
+    .summary-chain {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 36px;
+    }
+
+    .chain-node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cn-avatar {
+      width: 40px;
+      height: 40px;
+      background: #f0f2ff;
+      border-radius: 10px;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cn-name {
+      font-size: 0.63rem;
+      color: #9ca3af;
+      text-align: center;
+      max-width: 60px;
+    }
+
+    .chain-arrow-sm {
+      font-size: 0.85rem;
+      color: #d1d5db;
+      margin-bottom: 20px;
+    }
+
+    .replay-btn {
+      background: #5b6af0;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 34px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+      box-shadow: 0 3px 10px rgba(91,106,240,0.35);
+      transition: background 0.15s, transform 0.12s;
+    }
+
+    .replay-btn:hover  { background: #4a59e8; transform: translateY(-1px); }
+    .replay-btn:active { transform: translateY(0); }
+
+    /* ────────────────────────────────────────────────
+       SUCCESS ARENA
+    ──────────────────────────────────────────────── */
+
+    .arena.success-arena {
+      align-items: center;
+      justify-content: center;
+    }
+
+    .success-box {
+      background: #fff;
+      border: 1px solid rgba(0,0,0,0.07);
+      border-radius: 20px;
+      padding: 52px 44px;
+      text-align: center;
+      width: 440px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .success-icon {
+      font-size: 3.4rem;
+      display: block;
+      margin-bottom: 20px;
+      animation: checkBounce 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s both;
+    }
+
+    .success-box h2 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #111827;
+      letter-spacing: -0.01em;
+      margin-bottom: 24px;
+    }
+
+    .success-payment {
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      border-radius: 12px;
+      padding: 18px 24px;
+      margin-bottom: 20px;
+    }
+
+    .success-vendor {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #166534;
+      margin-bottom: 6px;
+    }
+
+    .success-amount {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #166534;
+      letter-spacing: -0.02em;
+    }
+
+    .success-desc {
+      font-size: 0.86rem;
+      color: #6b7280;
+      line-height: 1.65;
+      margin-bottom: 28px;
+    }
+
+    .continue-btn {
+      background: #5b6af0;
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 12px 24px;
+      font-size: 0.87rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+      box-shadow: 0 2px 6px rgba(91,106,240,0.3);
+      transition: background 0.15s, transform 0.12s, box-shadow 0.15s;
+    }
+
+    .continue-btn:hover  { background: #4a59e8; transform: translateY(-1px); box-shadow: 0 4px 10px rgba(91,106,240,0.38); }
+    .continue-btn:active { transform: translateY(0); box-shadow: none; }
+
+  </style>
+</head>
+<body>
+
+  <!-- ── Intro overlay ───────────────────────────────────────────────── -->
+  <div id="intro">
+    <div class="intro-card">
+      <span class="intro-logo">📋</span>
+      <h1>Accounts Payable</h1>
+      <div class="intro-scenario" id="intro-scenario">
+        <!-- populated from gameScenario -->
+      </div>
+      <div class="intro-chain" id="intro-chain">
+        <!-- built from gameData -->
+      </div>
+      <button class="start-btn" id="start-btn">Start Game</button>
+    </div>
+  </div>
+
+  <!-- ── Page header ─────────────────────────────────────────────────── -->
+  <div class="page-header">
+    <span class="game-title">Accounts Payable — Document Handoff</span>
+    <div class="progress-track" id="progress-track">
+      <!-- dots built from gameData -->
+    </div>
+    <span class="stage-label" id="stage-label"></span>
+  </div>
+
+  <!-- ── Game arena ──────────────────────────────────────────────────── -->
+  <div class="stage-viewport">
+    <div class="stage-track" id="stage-track"></div>
+  </div>
+
+<!-- Game content: edit script.js to change documents, roles, and messages -->
+<script src="script.js"></script>
+
+<script>
+  // ── Engine ─────────────────────────────────────────────────────────────
+  //
+  // Reads from `gameData` (script.js). Do not edit this file for content changes.
+
+  // ── Runtime state (one object per stage) ─────────────────────────────
+
+  const stageStates = gameData.map(stage => ({
+    vendorDocs:     [...stage.availableDocuments],
+    handoffDocs:    [],
+    draggedId:      null,
+    sendCount:      0,
+    // resolvedDocs: full document list for this stage (used for lookup + reset).
+    // Stage 0: availableDocuments.  Stages 1+: populated at transition time.
+    resolvedDocs: [...stage.availableDocuments],
+  }));
+
+  let currentStage = 0;
+
+  // ── DOM refs ──────────────────────────────────────────────────────────
+
+  const track        = document.getElementById("stage-track");
+  const stageLabelEl = document.getElementById("stage-label");
+  const introEl      = document.getElementById("intro");
+
+  // ── Intro: build chain preview from gameData ──────────────────────────
+
+  (function buildIntroChain() {
+    const scenarioEl = document.getElementById("intro-scenario");
+    scenarioEl.innerHTML = `
+      <p>${gameScenario.situation}</p>
+      <div class="intro-goal-label">Your objective</div>
+      <p>${gameScenario.goal}</p>
+    `;
+
+    const container = document.getElementById("intro-chain");
+    const roles = collectRoleChain();
+    roles.forEach((role, i) => {
+      const node = document.createElement("div");
+      node.className = "intro-role";
+      node.innerHTML = `<span class="ir-avatar">${role.avatar}</span>
+                        <span class="ir-name">${role.name}</span>`;
+      container.appendChild(node);
+      if (i < roles.length - 1) {
+        const arrow = document.createElement("span");
+        arrow.className = "intro-arrow";
+        arrow.textContent = "→";
+        container.appendChild(arrow);
+      }
+    });
+  })();
+
+  // ── Progress dots: one dot per game stage ─────────────────────────────
+
+  (function buildProgressDots() {
+    const container = document.getElementById("progress-track");
+    gameData.forEach((_, i) => {
+      if (i > 0) {
+        const sep = document.createElement("div");
+        sep.className = "p-sep";
+        container.appendChild(sep);
+      }
+      const dot = document.createElement("div");
+      dot.className = "p-dot";
+      dot.id = `p-dot-${i}`;
+      container.appendChild(dot);
+    });
+    updateProgress(0);
+  })();
+
+  function updateProgress(active) {
+    gameData.forEach((_, i) => {
+      const dot = document.getElementById(`p-dot-${i}`);
+      if (!dot) return;
+      dot.className = "p-dot" + (i < active ? " done" : i === active ? " active" : "");
+    });
+    stageLabelEl.textContent =
+      active < gameData.length ? stageLabel(active) : "Complete";
+  }
+
+  // ── Build all stage arenas + summary arena ────────────────────────────
+
+  gameData.forEach((stage, si) => {
+    const arena = document.createElement("div");
+    arena.className = "arena";
+    arena.id = `arena-${si}`;
+    arena.innerHTML = buildArenaHTML(stage, si);
+    track.appendChild(arena);
+    wireArena(stage, si);
+  });
+
+  // Success arena comes before the summary
+  track.appendChild(buildSuccessArena());
+
+  // Summary arena sits at the very end of the track
+  track.appendChild(buildSummaryArena());
+
+  // ── Intro: start button ───────────────────────────────────────────────
+
+  document.getElementById("start-btn").addEventListener("click", () => {
+    introEl.classList.add("hiding");
+    // Remove from layout after transition completes
+    introEl.addEventListener("transitionend", () => introEl.remove(), { once: true });
+  });
+
+  // ── Arena HTML template ───────────────────────────────────────────────
+
+  function buildArenaHTML(stage, si) {
+    const badge = si > 0 ? `<span class="now-sending">now sending</span>` : "";
+    return `
+      <div class="panel sender-panel">
+        <div class="panel-heading">${stage.sender.title}</div>
+        <div class="panel-rule"></div>
+        <div class="character">
+          <div class="avatar">${stage.sender.avatar}</div>
+          <div>
+            <div class="char-name">${stage.sender.name}${badge}</div>
+            <div class="char-title">${stage.sender.title}</div>
+          </div>
+        </div>
+        <p class="sender-note">${stage.sender.note}</p>
+        <div class="doc-stack" id="vendor-stack-${si}"></div>
+      </div>
+
+      <div class="panel handoff-panel">
+        <div class="panel-heading">Handoff Zone</div>
+        <div class="panel-rule"></div>
+        <div class="drop-zone" id="drop-zone-${si}">
+          <p class="drop-hint">Drop documents here</p>
+        </div>
+        <button class="send-btn" id="send-btn-${si}">
+          Send to ${stage.receiver.name}
+        </button>
+        <span class="reset-link" id="reset-link-${si}">Reset this stage</span>
+      </div>
+
+      <div class="panel receiver-panel">
+        <div class="panel-heading">${stage.receiver.title}</div>
+        <div class="panel-rule"></div>
+        <div class="character">
+          <div class="avatar">${stage.receiver.avatar}</div>
+          <div>
+            <div class="char-name">${stage.receiver.name}</div>
+            <div class="char-title">${stage.receiver.title}</div>
+          </div>
+        </div>
+        <div class="responsibility-label">What I need</div>
+        <p class="responsibility-text">${stage.receiver.responsibility}</p>
+        <div class="panel-rule"></div>
+        <div class="speech-bubble" id="speech-bubble-${si}">
+          ${stage.receiver.idleMessage}
+        </div>
+      </div>
+    `;
+  }
+
+  // ── Wire drag-drop, send, and reset for one stage ─────────────────────
+
+  function wireArena(stage, si) {
+    const state    = stageStates[si];
+    const dropZone = document.getElementById(`drop-zone-${si}`);
+
+    renderVendorStack(si);
+
+    dropZone.addEventListener("dragover",  e => { e.preventDefault(); dropZone.classList.add("over"); });
+    dropZone.addEventListener("dragleave", ()  => dropZone.classList.remove("over"));
+
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("over");
+      if (!state.draggedId) return;
+      const doc = state.vendorDocs.find(d => d.id === state.draggedId);
+      if (!doc) return;
+      state.vendorDocs  = state.vendorDocs.filter(d => d.id !== state.draggedId);
+      state.handoffDocs = [...state.handoffDocs, doc];
+      state.draggedId   = null;
+      renderVendorStack(si);
+      renderHandoffZone(si);
+      if ((stage.optionalDocuments || []).includes(doc.id)) {
+        const msg = (stage.optionalMessages || {})[doc.id]
+          || "I don't need this for my part — you can take it out.";
+        say(si, "warn", msg);
+      }
+    });
+
+    document.getElementById(`send-btn-${si}`)
+      .addEventListener("click", () => onSend(stage, si));
+
+    document.getElementById(`reset-link-${si}`)
+      .addEventListener("click", () => {
+        Object.assign(state, {
+          vendorDocs:  [...state.resolvedDocs],
+          handoffDocs: [],
+          sendCount:   0,
+        });
+        say(si, "", stage.receiver.idleMessage);
+        renderVendorStack(si);
+        renderHandoffZone(si);
+      });
+  }
+
+  // ── Send logic ────────────────────────────────────────────────────────
+
+  function onSend(stage, si) {
+    const state   = stageStates[si];
+    const have    = new Set(state.handoffDocs.map(d => d.id));
+    const missing = stage.requiredDocuments.filter(id => !have.has(id));
+    const blocked = (stage.blockedDocuments || []).filter(id => have.has(id));
+
+    state.sendCount++;
+
+    if (missing.length === 0 && blocked.length === 0) {
+      say(si, "ok", stage.receiver.successMessage);
+      // Always advance — advanceStage handles the summary case
+      setTimeout(() => advanceStage(si), 1800);
+    } else {
+      say(si, "error", buildFeedback(stage, state, missing, blocked));
+    }
+  }
+
+  // One message at a time — blocked doc takes priority over missing
+  function buildFeedback(stage, state, missingIds, blockedIds) {
+    if (blockedIds.length > 0) {
+      // Something that shouldn't be here — name the problem directly, no escalation
+      const id = blockedIds[0];
+      return (stage.blockedMessages || {})[id] || "That document shouldn't be in this package.";
+    }
+    // One missing item at a time, tone escalates on repeated sends
+    const id  = missingIds[0];
+    const msg = stage.missingMessages[id] || `I still need: ${id}.`;
+    if (state.sendCount === 1) return msg;
+    if (state.sendCount === 2) return `Still not there — ${msg}`;
+    return `I've said this before — ${msg}`;
+  }
+
+  // ── Stage transition ──────────────────────────────────────────────────
+
+  function advanceStage(fromStage) {
+    const toStage = fromStage + 1;
+
+    if (toStage >= gameData.length) {
+      // All stages done — slide to success screen
+      currentStage = toStage;
+      track.style.transform = `translateX(-${toStage * 880}px)`;
+      updateProgress(toStage);
+      return;
+    }
+
+    // Build next stage's sender stack: docs received + new docs this sender adds
+    const received = stageStates[fromStage].handoffDocs;
+    const ownDocs  = gameData[toStage].availableDocuments;
+    const allDocs  = [...received, ...ownDocs];
+
+    stageStates[toStage].resolvedDocs = allDocs;
+    stageStates[toStage].vendorDocs   = [...allDocs];
+
+    renderVendorStack(toStage);
+
+    currentStage = toStage;
+    track.style.transform = `translateX(-${toStage * 880}px)`;
+    updateProgress(toStage);
+  }
+
+  // ── Render helpers ────────────────────────────────────────────────────
+
+  function renderVendorStack(si) {
+    const state = stageStates[si];
+    const el    = document.getElementById(`vendor-stack-${si}`);
+    el.innerHTML = "";
+    if (state.vendorDocs.length === 0) {
+      el.innerHTML = `<p style="font-size:0.75rem;color:#d1d5db;">No documents left.</p>`;
+      return;
+    }
+    state.vendorDocs.forEach(doc => el.appendChild(makeCard(doc, state)));
+  }
+
+  function renderHandoffZone(si) {
+    const state = stageStates[si];
+    const el    = document.getElementById(`drop-zone-${si}`);
+    el.innerHTML = "";
+    if (state.handoffDocs.length === 0) {
+      el.innerHTML = `<p class="drop-hint">Drop documents here</p>`;
+      return;
+    }
+    state.handoffDocs.forEach(doc => {
+      const card = makeCard(doc, state);
+      card.draggable = false;
+      card.addEventListener("click", () => {
+        state.handoffDocs = state.handoffDocs.filter(d => d.id !== doc.id);
+        state.vendorDocs  = [...state.vendorDocs, doc];
+        renderVendorStack(si);
+        renderHandoffZone(si);
+      });
+      el.appendChild(card);
+    });
+  }
+
+  function makeCard(doc, state) {
+    const card = document.createElement("div");
+    card.className = "doc-card";
+    card.draggable = true;
+    const tooltip = doc.description
+      ? `<span class="doc-tooltip">${doc.description}</span>`
+      : "";
+    card.innerHTML = `<span class="icon">${doc.icon}</span>${doc.label}${tooltip}`;
+    card.addEventListener("dragstart", () => {
+      state.draggedId = doc.id;
+      card.classList.add("dragging");
+    });
+    card.addEventListener("dragend", () => card.classList.remove("dragging"));
+    return card;
+  }
+
+  // Speech bubble: fade out, swap content, fade back in
+  function say(si, type, text) {
+    const el = document.getElementById(`speech-bubble-${si}`);
+    el.classList.add("fading");
+    setTimeout(() => {
+      el.className = `speech-bubble${type ? " " + type : ""}`;
+      el.textContent = text;
+    }, 180);
+  }
+
+  // ── Success arena ─────────────────────────────────────────────────────
+
+  function buildSuccessArena() {
+    const arena = document.createElement("div");
+    arena.className = "arena success-arena";
+
+    const box = document.createElement("div");
+    box.className = "success-box";
+
+    const vendor = gameScenario.vendor || "the vendor";
+    const amount = gameScenario.amount || "";
+
+    box.innerHTML = `
+      <span class="success-icon">💸</span>
+      <h2>Invoice Paid</h2>
+      <div class="success-payment">
+        <div class="success-vendor">${vendor}</div>
+        ${amount ? `<div class="success-amount">${amount}</div>` : ""}
+      </div>
+      <p class="success-desc">Payment authorised and queued for processing.</p>
+      <button class="continue-btn" id="continue-btn">See what each role checked →</button>
+    `;
+
+    arena.appendChild(box);
+
+    setTimeout(() => {
+      const btn = document.getElementById("continue-btn");
+      if (btn) btn.addEventListener("click", () => {
+        track.style.transform = `translateX(-${(gameData.length + 1) * 880}px)`;
+      });
+    }, 0);
+
+    return arena;
+  }
+
+  // ── Summary arena ─────────────────────────────────────────────────────
+
+  function buildSummaryArena() {
+    const arena = document.createElement("div");
+    arena.className = "arena summary-arena";
+
+    const box = document.createElement("div");
+    box.className = "summary-box";
+
+    // Per-receiver summaries, in stage order
+    const rolesHTML = gameData.map(stage => `
+      <div class="summary-role-item">
+        <div class="sri-avatar">${stage.receiver.avatar}</div>
+        <div class="sri-body">
+          <div class="sri-name">${stage.receiver.name}</div>
+          <div class="sri-title">${stage.receiver.title}</div>
+          <div class="sri-summary">${stage.receiver.summary || stage.receiver.responsibility}</div>
+        </div>
+      </div>
+    `).join("");
+
+    box.innerHTML = `
+      <span class="summary-icon">✅</span>
+      <h2>Payment Authorised</h2>
+      <p class="summary-desc">
+        Every check passed. The payment is ready to process.
+      </p>
+      <div class="summary-roles">${rolesHTML}</div>
+      <button class="replay-btn" id="replay-btn">Play Again</button>
+    `;
+
+    arena.appendChild(box);
+
+    setTimeout(() => {
+      const btn = document.getElementById("replay-btn");
+      if (btn) btn.addEventListener("click", () => window.location.reload());
+    }, 0);
+
+    return arena;
+  }
+
+  // ── Utility: ordered list of all roles in the handoff chain ──────────
+
+  function collectRoleChain() {
+    const seen  = new Set();
+    const roles = [];
+    gameData.forEach(stage => {
+      if (!seen.has(stage.sender.name)) {
+        seen.add(stage.sender.name);
+        roles.push({ name: stage.sender.name, avatar: stage.sender.avatar });
+      }
+    });
+    const last = gameData[gameData.length - 1].receiver;
+    if (!seen.has(last.name)) {
+      roles.push({ name: last.name, avatar: last.avatar });
+    }
+    return roles;
+  }
+
+  // ── Stage label helper ────────────────────────────────────────────────
+
+  function stageLabel(si) {
+    const s = gameData[si];
+    return `Stage ${si + 1} of ${gameData.length} — ${s.sender.name} → ${s.receiver.name}`;
+  }
+
+</script>
+</body>
+</html>
